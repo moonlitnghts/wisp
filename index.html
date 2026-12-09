@@ -162,16 +162,71 @@ header{animation:fadeIn 2.2s ease 1.4s both}
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   function mod(a,n){return ((a%n)+n)%n}
 
-  /* ---- Prompts: 30 x 48 x 28 = 40,320 unique combinations, walked in a scrambled
-     order with a step coprime to 40,320, so a daily prompt never repeats for about 110 years ---- */
-  var F=["Write about","Describe","Begin with","Praise","Mourn","Question","Confess something about","Write a letter to","Map","Look closely at","Argue with","Say goodbye to","Make a lullaby for","Remember","Invent a myth about","Whisper to","Name every part of","Hold on to","Follow","Rewrite the ending of","Thank","Apologize to","Listen to","Make a list inside","Dream up","Photograph in words","Return to","Warn","Bless","Wait for"];
-  var S=["a room you will never go back to","the sound of rain","an unsent letter","the last light in a window","a kitchen at midnight","the first cold morning","a locked door","a river you know well","a song you can't play anymore","a stranger's footprints in snow","the smell of an old house","a bird that shouldn't be here","your own hands","an empty train station","the moon","a photograph with no one in it","a word you love","the road not taken","a garden after everyone leaves","a lighthouse","a borrowed coat","the hour before sunrise","a gift you never gave","the ocean","a crowded street seen from above","a childhood bedroom","a quiet argument","the weather in your chest","a house made of fog","your oldest possession","a clock that runs slow","the last day of summer","an unfinished sentence","a missing button","a city at 4 a.m.","a candle burning down","the inside of a bell","a dog waiting at a window","a pocket full of stones","an old map","the first snow","a ladder in a field","a lullaby half remembered","a cracked mirror","the stars while you sleep","a small mistake","a window left open","a kind lie"];
-  var T=["without using a single adjective","in the voice of a stranger on a train","as if it were the last day of summer","using only what you can see from where you sit","in exactly fourteen lines","with no punctuation at all","as though you were whispering","ending on a question","in the second person","using one color three times","as a list that slowly turns into a story","in words of one syllable","starting every line with the same word","while it is raining somewhere else","with a title that comes last","as a letter you will never send","in the future tense","with one line that rhymes and the rest that don't","as if the object could answer back","hiding one true thing in the middle","in three short stanzas","as the opening of a longer story","from very far away","with all five senses","while admitting what you don't know","slowly, one breath per line","as a haiku and then a second haiku","in the voice of a grandparent"];
-  var N=F.length*S.length*T.length, STEP=7907;
-  function build(i){
-    var f=i%F.length, s=Math.floor(i/F.length)%S.length, t=Math.floor(i/(F.length*S.length))%T.length;
-    return F[f]+" "+S[s]+", "+T[t]+".";
-  }
+  /* ---- Prompts: a curated collection of complete, natural writing invitations ---- */
+  var P=[
+    "Write about a place that feels different when you visit it alone.",
+    "Describe a small moment you wish you could step into again.",
+    "Write a letter to someone you miss, without worrying about sending it.",
+    "Tell the story of an object you have kept for longer than you expected.",
+    "Write about the kind of quiet that makes you feel understood.",
+    "Imagine a conversation between two people who have almost forgotten each other.",
+    "Describe a familiar street as if you were seeing it for the first time.",
+    "Write about something you wanted to say but chose to keep to yourself.",
+    "Begin with the sound of rain against a window.",
+    "Write about a memory that becomes clearer whenever you hear a certain song.",
+    "Describe a goodbye that happened without either person saying goodbye.",
+    "Write about a room after everyone has left.",
+    "Imagine the moon keeping a diary. What would it write about tonight?",
+    "Write about a kindness you still remember.",
+    "Describe the feeling of returning somewhere that no longer feels like yours.",
+    "Write a poem about the things people leave behind without noticing.",
+    "Tell a story that begins with a note tucked inside a library book.",
+    "Write about a day when the weather seemed to understand you.",
+    "Describe someone through the little things they do.",
+    "Write about a promise that changed meaning over time.",
+    "Imagine finding a photograph of a day you cannot remember.",
+    "Write about the first sign that a season is changing.",
+    "Describe a house by the sounds that come from inside it.",
+    "Write about learning to let something remain unfinished.",
+    "Tell the story of a stranger you remember for no clear reason.",
+    "Write about a version of yourself you have quietly outgrown.",
+    "Describe the last five minutes before a place closes for the night.",
+    "Write about an ordinary object that holds an extraordinary memory.",
+    "Imagine a city where nobody is ever in a hurry.",
+    "Write a poem that feels like opening a window after a long winter.",
+    "Describe a friendship through one shared memory.",
+    "Write about the difference between being alone and feeling lonely.",
+    "Begin with: 'I didn't know it was the last time.'",
+    "Write about a place you have only ever imagined.",
+    "Describe what hope looks like on an ordinary day.",
+    "Write about something beautiful that is easy to overlook.",
+    "Imagine receiving a letter from your future self.",
+    "Tell the story of a small mistake that led somewhere unexpected.",
+    "Write about the moment just before someone tells the truth.",
+    "Describe a familiar voice you wish you could hear again.",
+    "Write about a memory that feels like it belongs to someone else.",
+    "Imagine the sea returning something that was lost years ago.",
+    "Write about the things you notice when you cannot sleep.",
+    "Describe a celebration from the perspective of someone watching quietly.",
+    "Write a poem about making peace with a question that has no answer.",
+    "Tell the story of a key that no longer opens anything.",
+    "Write about a moment when you felt completely present.",
+    "Describe the world from the point of view of a candle burning low.",
+    "Write about a place where you feel safe enough to be honest.",
+    "Imagine two old friends meeting after many years. What goes unsaid?",
+    "Write about the beauty of beginning again, even in a small way.",
+    "Describe a morning that starts differently than you expected.",
+    "Write about something you are still learning how to name.",
+    "Tell the story of a message that arrives at exactly the wrong time.",
+    "Write about a goodbye you are not ready to give.",
+    "Describe a memory using only details you can see, hear, touch, taste, or smell.",
+    "Imagine a garden growing around something that was forgotten.",
+    "Write about the quiet courage of asking for help.",
+    "Describe a moment when the world seemed to slow down.",
+    "Write a poem that begins with a question and ends with a little hope."
+];
+  var N=P.length, STEP=17;
+  function build(i){return P[mod(i,N)];}
   function dayNum(d){return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)}
   function dailyIdx(d){return mod(dayNum(d)*STEP+12345,N)}
   var today=new Date(), dailyText=build(dailyIdx(today));
