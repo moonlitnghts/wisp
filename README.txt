@@ -1,10 +1,21 @@
-Wisp – updated HTML
+WISP WEBSITE UPDATE
 
-1. Upload index.html to your website host, replacing the previous HTML file.
-2. In Supabase, open Authentication > URL Configuration.
-3. Set Site URL to your published Wisp website URL.
-4. Add your published Wisp website URL (and any required subpaths) to Redirect URLs.
-5. Request a NEW confirmation email after deploying this update. Old confirmation links may already be expired.
+Files:
+- index.html: replace the index.html in your GitHub Pages repository with this file.
+- supabase-social-features.sql: run this once in Supabase Dashboard > SQL Editor > New query.
 
-The signup code now sets emailRedirectTo dynamically to the page's current hosted URL,
-instead of relying on Supabase's default localhost redirect.
+What's new:
+- Like/heart buttons on poems.
+- Bookmark buttons and a Saved poems area on your profile.
+- Expandable comments on each poem.
+- Save to drafts button; drafts are stored in your Supabase account and can be reopened/deleted from Profile > My drafts.
+- Profile accent color choices.
+- Profile picture upload (PNG, JPG, WEBP, or GIF; max 3 MB).
+
+Important setup:
+1. Open your Supabase project.
+2. Go to SQL Editor, create a new query, paste/run supabase-social-features.sql.
+3. Replace the existing index.html in your GitHub repository with this updated index.html.
+4. Wait for GitHub Pages to redeploy, then refresh the site.
+
+The existing automatic browser draft remains in place. The new Save to drafts button adds a separate cloud-saved copy tied to the signed-in account.
