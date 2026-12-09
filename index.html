@@ -315,7 +315,14 @@ function authForm(){
   function chk(){if(!e.value.trim()||p.value.length<8){msg.textContent="Enter an email and a password of 8 or more characters.";return false}return true}
   up.addEventListener("click",async function(){
     if(!chk())return;up.disabled=true;
-    var r=await sb.auth.signUp({email:e.value.trim(),password:p.value});up.disabled=false;
+    var r=await sb.auth.signUp({
+      email:e.value.trim(),
+      password:p.value,
+      options:{
+        // Send confirmation links back to the page where Wisp is actually hosted.
+        emailRedirectTo:window.location.origin+window.location.pathname
+      }
+    });up.disabled=false;
     if(r.error)msg.textContent=r.error.message;
     else if(!r.data.session)msg.textContent="Check your email to confirm your account, then sign in.";
   });
