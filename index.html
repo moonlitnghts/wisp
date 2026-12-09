@@ -90,6 +90,9 @@ h2{font-family:var(--serif);font-weight:300;font-size:2.4rem;text-align:center;m
 .form input:focus-visible,.form textarea:focus-visible{outline:none;border-color:var(--accent)}
 .bio{font-family:var(--serif);font-style:italic;font-size:1.3rem;color:var(--soft);text-align:center;margin:.25rem auto 1.25rem;max-width:26rem;white-space:pre-wrap}
 #profile>.acts{margin-top:0}
+.acts.seg{margin:0 0 1.5rem}
+.seg button[aria-pressed="true"]{color:var(--ink);background:var(--tint);border-color:transparent}
+.counts{display:flex;justify-content:center;gap:1.5rem;color:var(--soft);font-size:.9rem;margin:0 0 1.25rem}
 #logo{animation:logoIn 2.8s cubic-bezier(.22,.7,.2,1) both}
 @keyframes logoIn{from{opacity:0;transform:translateY(.6rem) scale(.985);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}}
 .hero .sub,.hero .acts{animation:fadeUp 1.8s ease 1.2s both}
@@ -141,7 +144,8 @@ header{animation:fadeIn 2.2s ease 1.4s both}
   </section>
 
   <section id="v-feed" hidden>
-    <h2>Recent poems</h2>
+    <h2>Poems</h2>
+    <div class="acts seg" role="group" aria-label="Which poems"><button id="f-all" type="button" aria-pressed="true">Everyone</button><button id="f-fol" type="button" aria-pressed="false">Following</button></div>
     <div id="feed"></div>
   </section>
 
@@ -236,7 +240,7 @@ header{animation:fadeIn 2.2s ease 1.4s both}
 
   /* ---- Accounts and poems (Supabase) ---- */
 var SUPABASE_URL="YOUR_SUPABASE_URL", SUPABASE_KEY="YOUR_SUPABASE_ANON_KEY";
-var sb=null,myId=null,myProf=null,myProfLoaded=false,feedRows=null,feedErr=false,pView=null;
+var sb=null,myId=null,myProf=null,myProfLoaded=false,feedRows=null,feedErr=false,pView=null,feedMode="all",follows=new Set();
 if(SUPABASE_URL.indexOf("https://")===0&&window.supabase){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}
 function fmtDate(ts){return new Date(ts).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}
 
@@ -273,15 +277,19 @@ function poemCard(p,name,aid,canDel){
 
 async function loadFeed(){
   if(!sb)return;
-  var r=await sb.from("poems").select("id,title,body,prompt,created_at,author_id,profiles(username)").order("created_at",{ascending:false}).limit(60);
+  if(feedMode==="following"&&(!myId||!follows.size)){feedErr=false;feedRows=[];renderFeed();return}
+  var q=sb.from("poems").select("id,title,body,prompt,created_at,author_id,profiles(username)").order("created_at",{ascending:false}).limit(60);
+  if(feedMode==="following")q=q.in("author_id",Array.from(follows));
+  var r=await q;
   feedErr=!!r.error;feedRows=r.data||[];renderFeed();
 }
 function renderFeed(){
   var box=$("feed");box.textContent="";
   if(!sb){box.appendChild(el("p","empty","Accounts aren't connected yet. Add your Supabase details to the top of the script."));return}
+  if(feedMode==="following"&&!myId){box.appendChild(el("p","empty","Sign in to follow writers and see their poems here."));return}
   if(feedErr){box.appendChild(el("p","empty","Couldn't load poems. Check your connection and reopen this tab."));return}
   if(feedRows==null){box.appendChild(el("p","empty","Loading poems…"));return}
-  if(!feedRows.length){box.appendChild(el("p","empty","No poems yet. Yours could be the first."));return}
+  if(!feedRows.length){box.appendChild(el("p","empty",feedMode==="following"?"No poems yet from the writers you follow. Open a writer's profile and choose Follow.":"No poems yet. Yours could be the first."));return}
   feedRows.forEach(function(p){box.appendChild(poemCard(p,p.profiles&&p.profiles.username||"Anonymous",p.author_id,false))});
 }
 
@@ -289,7 +297,9 @@ async function loadProfile(id){
   pView=null;renderProfile();
   var a=await sb.from("profiles").select("id,username,bio").eq("id",id).maybeSingle();
   var b=await sb.from("poems").select("id,title,body,prompt,created_at").eq("author_id",id).order("created_at",{ascending:false});
-  pView={id:id,prof:a.data,poems:b.data||[]};renderProfile();
+  var c1=await sb.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",id);
+  var c2=await sb.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",id);
+  pView={id:id,prof:a.data,poems:b.data||[],followers:c1.count||0,following:c2.count||0};renderProfile();
 }
 function openProfile(){var id=viewing||myId;if(id&&sb)loadProfile(id);else renderProfile()}
 
@@ -351,6 +361,23 @@ function renderProfile(){
   if(!a){box.appendChild(el("p","empty","This writer hasn't set up a profile."));return}
   box.appendChild(el("h2",null,a.username));
   if(a.bio)box.appendChild(el("p","bio",a.bio));
+  var cn=el("div","counts");
+  cn.appendChild(el("span",null,pView.followers+(pView.followers===1?" follower":" followers")));
+  cn.appendChild(el("span",null,pView.following+" following"));
+  box.appendChild(cn);
+  if(!isMe){
+    var fl=follows.has(id),fb=el("button",fl?null:"main",fl?"Following":"Follow");fb.type="button";
+    if(fl)fb.setAttribute("aria-pressed","true");
+    fb.addEventListener("click",async function(){
+      if(!myId){viewing=null;go("me");return}
+      if(!myProf){viewing=myId;go("me");return}
+      fb.disabled=true;
+      if(follows.has(id)){var d=await sb.from("follows").delete().eq("follower_id",myId).eq("following_id",id);if(!d.error)follows.delete(id)}
+      else{var n=await sb.from("follows").insert({follower_id:myId,following_id:id});if(!n.error)follows.add(id)}
+      loadProfile(id);
+    });
+    var fa=el("div","acts");fa.style.marginTop="0";fa.style.marginBottom="1.5rem";fa.appendChild(fb);box.appendChild(fa);
+  }
   if(isMe){
     var acts=el("div","acts");acts.style.justifyContent="flex-start";
     var ed=el("button",null,"Edit profile"),so=el("button",null,"Sign out");ed.type=so.type="button";
@@ -362,9 +389,18 @@ function renderProfile(){
   pView.poems.forEach(function(p){box.appendChild(poemCard(p,null,id,isMe))});
 }
 
+function setMode(m){
+  feedMode=m;$("f-all").setAttribute("aria-pressed",m==="all"?"true":"false");$("f-fol").setAttribute("aria-pressed",m==="following"?"true":"false");
+  feedRows=null;renderFeed();loadFeed();
+}
+$("f-all").addEventListener("click",function(){setMode("all")});
+$("f-fol").addEventListener("click",function(){setMode("following")});
 async function loadMine(){
   var r=await sb.from("profiles").select("id,username,bio").eq("id",myId).maybeSingle();
-  myProf=r.data||null;myProfLoaded=true;if(view==="me")openProfile();
+  myProf=r.data||null;
+  var fr=await sb.from("follows").select("following_id").eq("follower_id",myId);
+  follows=new Set((fr.data||[]).map(function(x){return x.following_id}));
+  myProfLoaded=true;if(view==="me")openProfile();if(view==="feed"&&feedMode==="following")loadFeed();
 }
 renderFeed();renderProfile();
 if(sb){
@@ -372,7 +408,7 @@ if(sb){
   sb.auth.onAuthStateChange(function(ev,session){
     var nid=session&&session.user?session.user.id:null;
     if(nid===myId&&myProfLoaded)return;
-    myId=nid;myProf=null;myProfLoaded=false;
+    myId=nid;myProf=null;myProfLoaded=false;follows=new Set();
     if(!nid){if(view==="me"){viewing=null;renderProfile()}return}
     setTimeout(loadMine,0);
   });

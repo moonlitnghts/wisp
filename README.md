@@ -4,7 +4,7 @@ A static site (one `index.html`) for GitHub Pages, with public sign-up through S
 
 ## 1. Create the backend (free tier)
 1. Create a project at supabase.com.
-2. Open **SQL Editor**, paste `schema.sql`, and run it. This creates the tables and the rules that let anyone read poems but only let each person edit their own.
+2. Open **SQL Editor**, paste `schema.sql`, and run it. This creates the tables (profiles, poems and follows) and the rules that let anyone read but only let each person change their own rows. If you ran an earlier version of `schema.sql`, run only the "Following" section at the bottom.
 3. Open **Project Settings > API**. Copy the **Project URL** and the **anon public** key.
 
 ## 2. Connect the site
