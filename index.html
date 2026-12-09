@@ -319,12 +319,27 @@ function fmtDate(ts){return new Date(ts).toLocaleDateString(undefined,{month:"sh
 async function saveCloudDraft(){
   var text=$("poem").value.trim(),title=$("ptitle").value.trim()||"Untitled";
   if(!text){setStatus("Write something before saving");return}
+  if(!sb){setStatus("Accounts aren't connected. Check the Supabase URL and key.");return}
   if(!myId||!myProf){setStatus("Create a profile or sign in to save drafts to your account");viewing=null;go("me");return}
   $("save-cloud-draft").disabled=true;
-  var r=await sb.from("drafts").insert({user_id:myId,title:title,body:text,prompt:shown||""});
-  $("save-cloud-draft").disabled=false;
-  if(r.error){setStatus("Couldn't save to drafts. Check the Supabase setup.");return}
-  setStatus("Saved to your drafts");
+  try {
+    var r=await sb.from("drafts").insert({user_id:myId,title:title,body:text,prompt:shown||""});
+    $("save-cloud-draft").disabled=false;
+    if(r.error){
+      console.error("Wisp draft save error:",r.error);
+      var detail=r.error.message||"Unknown Supabase error";
+      if(r.error.code)detail+=" (code: "+r.error.code+")";
+      if(r.error.details)detail+=" — "+r.error.details;
+      if(r.error.hint)detail+=" Hint: "+r.error.hint;
+      setStatus("Draft error: "+detail);
+      return;
+    }
+    setStatus("Saved to your drafts");
+  } catch(err) {
+    $("save-cloud-draft").disabled=false;
+    console.error("Wisp draft save exception:",err);
+    setStatus("Draft error: "+(err&&err.message?err.message:String(err)));
+  }
 }
 $("save-cloud-draft").addEventListener("click",saveCloudDraft);
 
