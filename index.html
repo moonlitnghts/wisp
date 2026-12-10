@@ -97,7 +97,7 @@ h2{font-family:var(--serif);font-weight:300;font-size:2.4rem;text-align:center;m
 .comment-compose{display:flex;gap:.45rem}
 .comment-compose input{min-width:0;flex:1;border:1px solid var(--line);border-radius:99px;background:var(--paper);padding:.55rem .8rem;color:var(--ink);font:inherit}
 .avatar{width:5.5rem;height:5.5rem;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:var(--tint);display:block;margin:0 auto 1rem}
-.profile-head{text-align:center}
+.profile-head{text-align:center;padding-top:1.5rem}
 .draft-item{padding:1rem 0;border-bottom:1px solid var(--line);text-align:left}
 .draft-item p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0}
 .color-options{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.35rem}
@@ -670,7 +670,7 @@ function renderProfile(){
     var fa=el("div","acts");fa.style.marginTop="0";fa.style.marginBottom="1.5rem";fa.appendChild(fb);box.appendChild(fa);
   }
   if(isMe){
-    var acts=el("div","acts");acts.style.justifyContent="flex-start";
+    var acts=el("div","acts");acts.style.marginBottom=".75rem";
     var ed=el("button",null,"Edit profile"),so=el("button",null,"Sign out");ed.type=so.type="button";
     ed.addEventListener("click",function(){acts.replaceWith(profileForm(a))});
     so.addEventListener("click",async function(){await sb.auth.signOut()});
