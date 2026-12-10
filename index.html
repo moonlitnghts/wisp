@@ -438,7 +438,7 @@ function poemCard(p,name,aid,canDel){
     rp.addEventListener("click",async function(){
       if(!authed){viewing=null;go("me");return}
       rp.disabled=true;var r=await sb.from("reports").insert({poem_id:p.id,reporter_id:myId});
-      rp.textContent=(r.error&&r.error.code!=="23505")?"Couldn't report":"Reported";
+      if(r.error&&r.error.code!=="23505"){console.error("Report failed:",r.error);rp.disabled=false;rp.textContent="Couldn't report. Tap to retry";rp.title=r.error.message}else rp.textContent="Reported";
     });
     meta.appendChild(rp);
   }
