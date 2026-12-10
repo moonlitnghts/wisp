@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wisp – a place for poems</title>
+<meta name="description" content="Wisp is a quiet place to write, share and read poems, with a new writing prompt every day.">
+<meta property="og:title" content="Wisp – a place for poems"><meta property="og:description" content="Write, share and read poems. A new prompt every day.">
+<meta name="theme-color" content="#fcf7f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1d1715" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="logo.png">
 <script>try{var savedWispTheme=localStorage.getItem("wisp-theme");if(savedWispTheme==="light"||savedWispTheme==="dark")document.documentElement.setAttribute("data-theme",savedWispTheme)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +15,7 @@
 <style>
 /* Wisp: warm cream, taupe, soft haze */
 :root{
-  --bg1:#fcf7f4; --h2:#f6e6df; --h3:#efe3da; --ink:#6b5a4f; --soft:#86746a; --accent:#b08f7c; --logo:#9a8374;
+  --bg1:#fcf7f4; --h2:#f6e6df; --h3:#efe3da; --ink:#6b5a4f; --soft:#7a685d; --accent:#b08f7c; --logo:#9a8374;
   --paper:rgba(255,255,255,.55); --line:rgba(107,90,79,.14); --tint:rgba(176,143,124,.18); --hue:30;
   --hz:hsl(var(--hue) 55% 92%);
   --serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;
@@ -74,7 +78,7 @@ textarea.poem{
   background-image:repeating-linear-gradient(transparent 0 calc(2.1rem - 1px),var(--line) calc(2.1rem - 1px) 2.1rem);background-attachment:local;
 }
 textarea.poem:focus-visible{outline:none}
-::placeholder{color:var(--soft);opacity:.65}
+::placeholder{color:var(--soft);opacity:.85}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:1rem 1.5rem 0;color:var(--soft);font-size:.85rem}
 .bar .sp{flex:1}
 .note{font-size:.85rem;color:var(--soft);margin:1rem 0 0;text-align:center}
@@ -120,6 +124,10 @@ header{animation:fadeIn 2.2s ease 1.4s both}
 @media (prefers-reduced-motion:reduce){h1 .w{animation:none;opacity:1;transform:none;filter:none}#logo,.hero .sub,.hero .acts,header{animation:none}}
 @media (max-width:480px){textarea.poem{font-size:1.18rem}nav button{margin-left:.6rem}}
 #logo{--m:url("logo.png");width:min(30rem,88vw);aspect-ratio:775/732;background:var(--logo);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.sr{position:absolute;left:-9999px}
+.card .title{width:100%;margin:0 0 .75rem;text-align:center}
+.card textarea.poem{padding:0;min-height:10rem;text-align:left}
+.card .note{margin:.4rem 0}
 </style>
 </head>
 <body>
@@ -131,6 +139,7 @@ header{animation:fadeIn 2.2s ease 1.4s both}
       <button role="tab" id="t-feed" aria-selected="false" data-v="feed">Poems</button>
       <button role="tab" id="t-me" aria-selected="false" data-v="me">Profile</button>
     </nav>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to light mode">Light mode</button>
   </header>
 
   <main>
@@ -172,7 +181,6 @@ header{animation:fadeIn 2.2s ease 1.4s both}
     <div id="profile"></div>
   </section>
   </main>
-  <footer class="site-footer"><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to light mode">Light mode</button></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -195,7 +203,7 @@ header{animation:fadeIn 2.2s ease 1.4s both}
     var next=dark?"light":"dark";
     document.documentElement.setAttribute("data-theme",next);
     try{localStorage.setItem("wisp-theme",next)}catch(e){}
-    updateThemeButton();
+    updateThemeButton();refreshAccent(true);
   });
   updateThemeButton();
 
@@ -314,35 +322,50 @@ header{animation:fadeIn 2.2s ease 1.4s both}
   var clearTimer;
   $("clear").addEventListener("click",function(){
     var b=$("clear");if(!$("poem").value.trim()&&!$("ptitle").value.trim())return;
-    if(b.dataset.sure){delete b.dataset.sure;b.textContent="Clear";$("poem").value="";$("ptitle").value="";saveDraft();counts();setStatus("Cleared")}
+    if(b.dataset.sure){delete b.dataset.sure;b.textContent="Clear";$("poem").value="";$("ptitle").value="";cloudDraftId=null;saveDraft();counts();setStatus("Cleared")}
     else{b.dataset.sure="1";b.textContent="Clear draft?";clearTimeout(clearTimer);clearTimer=setTimeout(function(){delete b.dataset.sure;b.textContent="Clear"},3500)}
   });
 
   /* ---- Tabs ---- */
   var view="write",viewing=null;
-  function go(v){
+  function go(v,fromRoute){
     view=v;
     ["write","feed","me"].forEach(function(n){
       $("v-"+n).hidden=(n!==v);$("t-"+n).setAttribute("aria-selected",n===v?"true":"false");
     });
     if(v==="me"&&viewing==null)viewing=myId;
-    renderFeed();renderProfile();if(v==="feed")loadFeed();if(v==="me")openProfile();window.scrollTo(0,0);
+    renderFeed();renderProfile();if(v==="feed")loadFeed();if(v==="me")openProfile();window.scrollTo(0,0);if(!fromRoute&&!(v==="me"&&viewing&&viewing!==myId))setHash(v==="me"?"#/me":"#/"+v);
   }
   document.querySelectorAll("nav button").forEach(function(b){b.addEventListener("click",function(){if(b.dataset.v==="me")viewing=myId;go(b.dataset.v)})});
 
   /* ---- Accounts and poems (Supabase) ---- */
 var SUPABASE_URL="https://kxtejgyoninrvwvddszr.supabase.co", SUPABASE_KEY="sb_publishable_sXKbBrPnm0_EdCff3bxPGQ_P-eCt87O";
 var sb=null,myId=null,myProf=null,myProfLoaded=false,feedRows=null,feedErr=false,pView=null,feedMode="all",follows=new Set();
+var cloudDraftId=null,PAGE=20,feedMore=false,recovering=false,routing=false;
 var accentChoices=["#b08f7c","#c58f9b","#9b9ac7","#8ca99b","#c49b65","#829db5","#000000","#ffffff"];
 if(SUPABASE_URL.indexOf("https://")===0&&window.supabase){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}
 function fmtDate(ts){return new Date(ts).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}
+function isDark(){var t=document.documentElement.getAttribute("data-theme");return t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)}
+function accent(c){if(accentChoices.indexOf(c)<0)return null;if(c==="#000000"&&isDark())return"#efe3da";if(c==="#ffffff"&&!isDark())return"#6b5a4f";return c}
+function safeUrl(u){return /^https:\/\//.test(u||"")?u:""}
+function refreshAccent(re){var r=document.documentElement.style,c=myProf&&accent(myProf.accent_color);if(c)r.setProperty("--accent",c);else r.removeProperty("--accent");if(re&&view==="me")renderProfile()}
+function setHash(h){if(location.hash!==h){routing=true;location.hash=h}}
+function route(){
+  var h=location.hash;if(h.indexOf("#/")!==0)return;
+  var m=h.match(/^#\/u\/([a-z0-9_]{2,30})$/i);
+  if(m&&sb){sb.from("profiles").select("id").eq("username",m[1].toLowerCase()).maybeSingle().then(function(r){if(r.data){viewing=r.data.id;go("me",true)}});return}
+  var v={"#/write":"write","#/feed":"feed","#/me":"me"}[h];
+  if(v){if(v==="me")viewing=myId;go(v,true)}
+}
+window.addEventListener("hashchange",function(){if(routing){routing=false;return}route()});
 
 async function saveCloudDraft(){
   var text=$("poem").value.trim(),title=$("ptitle").value.trim()||"Untitled";
   if(!text){setStatus("Write something before saving");return}
   if(!myId||!myProf){setStatus("Create a profile or sign in to save drafts to your account");viewing=null;go("me");return}
   $("save-cloud-draft").disabled=true;
-  var r=await sb.from("drafts").insert({user_id:myId,title:title,body:text,prompt:shown||""});
+  var row={title:title,body:text,prompt:shown||""},r=cloudDraftId?await sb.from("drafts").update(row).eq("id",cloudDraftId).eq("user_id",myId):await sb.from("drafts").insert(Object.assign({user_id:myId},row)).select("id").single();
+  if(!r.error&&r.data&&r.data.id)cloudDraftId=r.data.id;
   $("save-cloud-draft").disabled=false;
   if(r.error){setStatus("Couldn't save to drafts. Check the Supabase setup.");return}
   setStatus("Saved to your drafts");
@@ -358,30 +381,51 @@ $("post").addEventListener("click",async function(){
   var r=await sb.from("poems").insert({author_id:myId,title:$("ptitle").value.trim()||"Untitled",body:text,prompt:shown||""});
   $("post").disabled=false;
   if(r.error){setStatus("Couldn't post. Try again.");return}
-  $("poem").value="";$("ptitle").value="";saveDraft();counts();setStatus("Posted to your profile");feedRows=null;
+  $("poem").value="";$("ptitle").value="";saveDraft();counts();setStatus("Posted to your profile");feedRows=null;cloudDraftId=null;
 });
 
-async function renderCommentText(target,body){
-  var re=/(^|[\s(])@([a-zA-Z0-9_]{2,30})\b/g,parts=[],handles=[],m,last=0;
-  while((m=re.exec(body))!==null){parts.push({text:body.slice(last,m.index)+m[1]});handles.push(m[2].toLowerCase());parts.push({handle:m[2].toLowerCase()});last=re.lastIndex;}
-  parts.push({text:body.slice(last)});
-  var found={};
-  if(handles.length){var lookup=await sb.from("profiles").select("id,username");(lookup.data||[]).forEach(function(p){found[String(p.username||"").toLowerCase()]=p.id})}
-  parts.forEach(function(part){
-    if(part.text)target.appendChild(document.createTextNode(part.text));
-    if(part.handle){if(found[part.handle]){var a=el("button","link","@"+part.handle);a.type="button";a.addEventListener("click",function(){viewing=found[part.handle];go("me")});target.appendChild(a)}else target.appendChild(document.createTextNode("@"+part.handle))}
-  });
+var eng={n:{},l:new Set(),s:new Set()};
+async function loadEng(rows){
+  var ids=(rows||[]).map(function(p){return p.id});if(!sb||!ids.length)return;
+  ids.forEach(function(i){delete eng.n[i];eng.l.delete(i);eng.s.delete(i)});
+  var a=await Promise.all([sb.from("poem_likes").select("poem_id,user_id").in("poem_id",ids),myId?sb.from("poem_bookmarks").select("poem_id").eq("user_id",myId).in("poem_id",ids):Promise.resolve({})]);
+  (a[0].data||[]).forEach(function(x){eng.n[x.poem_id]=(eng.n[x.poem_id]||0)+1;if(x.user_id===myId)eng.l.add(x.poem_id)});
+  (a[1].data||[]).forEach(function(x){eng.s.add(x.poem_id)});
+}
+function renderCommentText(target,body,found){
+  var re=/(^|[\s(])@([a-zA-Z0-9_]{2,30})\b/g,m,last=0;
+  while((m=re.exec(body))!==null){
+    var h=m[2].toLowerCase();target.appendChild(document.createTextNode(body.slice(last,m.index)+m[1]));
+    if(found[h]){var a=el("button","link","@"+h);a.type="button";(function(id){a.addEventListener("click",function(){viewing=id;go("me")})})(found[h]);target.appendChild(a)}
+    else target.appendChild(document.createTextNode("@"+m[2]));
+    last=re.lastIndex;
+  }
+  target.appendChild(document.createTextNode(body.slice(last)));
 }
 
 function poemCard(p,name,aid,canDel){
-  var c=el("article","card");
-  c.appendChild(el("h3",null,p.title||"Untitled"));
-  c.appendChild(el("p","body",p.body));
+  var c=el("article","card"),h=el("h3",null,p.title||"Untitled"),body=el("p","body",p.body),authed=!!(myId&&myProf);
+  var meta=el("div","meta"),actions=el("div","poem-actions");
+  c.appendChild(h);c.appendChild(body);
   if(p.prompt)c.appendChild(el("p","pr","Prompt: "+p.prompt));
-  var meta=el("div","meta");
   if(name){var a=el("button","link",name.charAt(0)==="@"?name:"@"+name);a.type="button";a.addEventListener("click",function(){viewing=aid;go("me")});meta.appendChild(a)}
   meta.appendChild(el("span",null,fmtDate(p.created_at)));
   if(canDel){
+    var edit=el("button","link","Edit");edit.type="button";
+    edit.addEventListener("click",function(){
+      var t=el("input","title"),b=el("textarea","poem"),row=el("div","poem-actions"),m=el("p","note",""),sv=el("button","main","Save"),cn=el("button",null,"Cancel");
+      t.value=p.title||"";t.maxLength=80;t.setAttribute("aria-label","Title");b.value=p.body;b.maxLength=4000;b.setAttribute("aria-label","Poem");
+      sv.type=cn.type="button";row.appendChild(sv);row.appendChild(cn);
+      h.replaceWith(t);body.replaceWith(b);b.after(m);m.after(row);actions.hidden=true;b.focus();
+      cn.addEventListener("click",function(){loadProfile(aid)});
+      sv.addEventListener("click",async function(){
+        var txt=b.value.trim();if(!txt){m.textContent="A poem needs some words.";return}
+        sv.disabled=true;var r=await sb.from("poems").update({title:t.value.trim()||"Untitled",body:txt}).eq("id",p.id).eq("author_id",myId);
+        if(r.error){sv.disabled=false;m.textContent="Couldn't save. Try again.";return}
+        loadProfile(aid);
+      });
+    });
+    meta.appendChild(edit);
     var del=el("button","link","Delete");del.type="button";
     del.addEventListener("click",async function(){
       if(!del.dataset.sure){del.dataset.sure="1";del.textContent="Really delete?";setTimeout(function(){delete del.dataset.sure;del.textContent="Delete"},3500);return}
@@ -389,65 +433,73 @@ function poemCard(p,name,aid,canDel){
     });
     meta.appendChild(del);
   }
+  if(aid&&aid!==myId){
+    var rp=el("button","link","Report");rp.type="button";
+    rp.addEventListener("click",async function(){
+      if(!authed){viewing=null;go("me");return}
+      rp.disabled=true;var r=await sb.from("reports").insert({poem_id:p.id,reporter_id:myId});
+      rp.textContent=(r.error&&r.error.code!=="23505")?"Couldn't report":"Reported";
+    });
+    meta.appendChild(rp);
+  }
   c.appendChild(meta);
-  var actions=el("div","poem-actions");
   var like=el("button",null,"♡ Like"),bookmark=el("button",null,"☆ Save"),commentToggle=el("button",null,"Comments");
-  like.type=bookmark.type=commentToggle.type="button";
+  like.type=bookmark.type=commentToggle.type="button";commentToggle.setAttribute("aria-expanded","false");
   actions.appendChild(like);actions.appendChild(bookmark);actions.appendChild(commentToggle);c.appendChild(actions);
   var commentArea=el("div","comment-area");commentArea.hidden=true;
   var comments=el("div","comment-list");commentArea.appendChild(comments);
-  var compose=el("div","comment-compose"),commentInput=el("input");commentInput.type="text";commentInput.maxLength=1000;commentInput.placeholder="Leave a thoughtful comment… Use @username to mention someone.";
+  var compose=el("div","comment-compose"),commentInput=el("input");commentInput.type="text";commentInput.maxLength=1000;commentInput.setAttribute("aria-label","Add a comment");commentInput.placeholder="Leave a thoughtful comment… Use @username to mention someone.";
   var send=el("button","main","Send");send.type="button";compose.appendChild(commentInput);compose.appendChild(send);commentArea.appendChild(compose);c.appendChild(commentArea);
-  if(!myId||!myProf){
-    like.addEventListener("click",function(){viewing=null;go("me")});
-    bookmark.addEventListener("click",function(){viewing=null;go("me")});
-    send.addEventListener("click",function(){viewing=null;go("me")});
+  function paint(){
+    var l=eng.l.has(p.id),s2=eng.s.has(p.id);
+    like.textContent=(l?"♥":"♡")+" Like · "+(eng.n[p.id]||0);like.setAttribute("aria-pressed",l?"true":"false");
+    bookmark.textContent=s2?"★ Saved":"☆ Save";bookmark.setAttribute("aria-pressed",s2?"true":"false");
+  }
+  paint();
+  if(!authed){
+    [like,bookmark,send].forEach(function(b){b.addEventListener("click",function(){viewing=null;go("me")})});
   }else{
-    Promise.all([
-      sb.from("poem_likes").select("user_id",{count:"exact",head:true}).eq("poem_id",p.id),
-      sb.from("poem_likes").select("poem_id").eq("poem_id",p.id).eq("user_id",myId).maybeSingle(),
-      sb.from("poem_bookmarks").select("poem_id").eq("poem_id",p.id).eq("user_id",myId).maybeSingle()
-    ]).then(function(rs){
-      var count=rs[0].count||0,liked=!!rs[1].data,saved=!!rs[2].data;
-      like.textContent=(liked?"♥":"♡")+" Like · "+count;like.setAttribute("aria-pressed",liked?"true":"false");
-      bookmark.textContent=saved?"★ Saved":"☆ Save";bookmark.setAttribute("aria-pressed",saved?"true":"false");
-    });
-    like.addEventListener("click",async function(){
-      like.disabled=true;var current=like.getAttribute("aria-pressed")==="true";
-      var r=current?await sb.from("poem_likes").delete().eq("poem_id",p.id).eq("user_id",myId):await sb.from("poem_likes").insert({poem_id:p.id,user_id:myId});
-      like.disabled=false;
-      if(!r.error){var n=parseInt((like.textContent.match(/\d+/)||["0"])[0],10)+(current?-1:1);like.textContent=(current?"♡":"♥")+" Like · "+Math.max(0,n);like.setAttribute("aria-pressed",current?"false":"true")}
-    });
-    bookmark.addEventListener("click",async function(){
-      bookmark.disabled=true;var current=bookmark.getAttribute("aria-pressed")==="true";
-      var r=current?await sb.from("poem_bookmarks").delete().eq("poem_id",p.id).eq("user_id",myId):await sb.from("poem_bookmarks").insert({poem_id:p.id,user_id:myId});
-      bookmark.disabled=false;
-      if(!r.error){bookmark.textContent=current?"☆ Save":"★ Saved";bookmark.setAttribute("aria-pressed",current?"false":"true")}
-    });
+    function toggle(btn,tbl,set,counts){
+      btn.disabled=true;var on=set.has(p.id),q=sb.from(tbl);
+      (on?q.delete().eq("poem_id",p.id).eq("user_id",myId):q.insert({poem_id:p.id,user_id:myId})).then(function(r){
+        btn.disabled=false;if(r.error)return;
+        if(on)set.delete(p.id);else set.add(p.id);
+        if(counts)eng.n[p.id]=Math.max(0,(eng.n[p.id]||0)+(on?-1:1));
+        paint();
+      });
+    }
+    like.addEventListener("click",function(){toggle(like,"poem_likes",eng.l,true)});
+    bookmark.addEventListener("click",function(){toggle(bookmark,"poem_bookmarks",eng.s,false)});
     send.addEventListener("click",async function(){
-      var body=commentInput.value.trim();if(!body)return;
-      send.disabled=true;var r=await sb.from("poem_comments").insert({poem_id:p.id,user_id:myId,body:body});
+      var b=commentInput.value.trim();if(!b)return;
+      send.disabled=true;var r=await sb.from("poem_comments").insert({poem_id:p.id,user_id:myId,body:b});
       send.disabled=false;
       if(r.error){comments.appendChild(el("p","note","Couldn't post comment. Try again."));return}
       commentInput.value="";loadComments();
     });
+    commentInput.addEventListener("keydown",function(ev){if(ev.key==="Enter")send.click()});
   }
-  commentToggle.addEventListener("click",function(){commentArea.hidden=!commentArea.hidden;if(!commentArea.hidden)loadComments()});
+  commentToggle.addEventListener("click",function(){commentArea.hidden=!commentArea.hidden;commentToggle.setAttribute("aria-expanded",commentArea.hidden?"false":"true");if(!commentArea.hidden)loadComments()});
   async function loadComments(){
     comments.textContent="";
     var r=await sb.from("poem_comments").select("id,body,created_at,user_id,profiles(username)").eq("poem_id",p.id).order("created_at",{ascending:true}).limit(50);
     if(r.error){comments.appendChild(el("p","note","Comments couldn't load."));return}
     if(!r.data.length){comments.appendChild(el("p","note","No comments yet. Be the first to leave a kind word."));return}
-    r.data.forEach(function(cm){var item=el("div","comment"),body=el("span");item.appendChild(body);renderCommentText(body,cm.body);item.appendChild(el("small",null,(cm.profiles&&cm.profiles.username?"@"+cm.profiles.username:"A writer")+" · "+fmtDate(cm.created_at)));comments.appendChild(item)});
+    var hs=[],found={};
+    r.data.forEach(function(cm){(cm.body.match(/(^|[\s(])@([a-zA-Z0-9_]{2,30})\b/g)||[]).forEach(function(m){hs.push(m.replace(/^[\s(]*@/,"").toLowerCase())})});
+    if(hs.length){var l=await sb.from("profiles").select("id,username").in("username",hs);(l.data||[]).forEach(function(x){found[x.username.toLowerCase()]=x.id})}
+    r.data.forEach(function(cm){var item=el("div","comment"),bd=el("span");item.appendChild(bd);renderCommentText(bd,cm.body,found);item.appendChild(el("small",null,(cm.profiles&&cm.profiles.username?"@"+cm.profiles.username:"A writer")+" · "+fmtDate(cm.created_at)));comments.appendChild(item)});
   }
   return c;
 }
-async function loadFeed(){
+async function loadFeed(more){
   if(!sb)return;
-  if(feedMode==="following"&&(!myId||!follows.size)){feedErr=false;feedRows=[];renderFeed();return}
-var q=sb.from("poems").select("id,title,body,prompt,created_at,author_id,profiles!poems_author_id_fkey(username)").order("created_at",{ascending:false}).limit(60);  if(feedMode==="following")q=q.in("author_id",Array.from(follows));
-  var r=await q;
-  feedErr=!!r.error;feedRows=r.data||[];renderFeed();
+  if(feedMode==="following"&&(!myId||!follows.size)){feedErr=false;feedRows=[];feedMore=false;renderFeed();return}
+  var prev=(more&&feedRows)?feedRows:[],q=sb.from("poems").select("id,title,body,prompt,created_at,author_id,profiles!poems_author_id_fkey(username)").order("created_at",{ascending:false}).range(prev.length,prev.length+PAGE-1);
+  if(feedMode==="following")q=q.in("author_id",Array.from(follows));
+  var r=await q,rows=r.data||[];
+  feedErr=!!r.error;feedMore=rows.length===PAGE;
+  await loadEng(rows);feedRows=prev.concat(rows);renderFeed();
 }
 function renderFeed(){
   var box=$("feed");box.textContent="";
@@ -457,15 +509,19 @@ function renderFeed(){
   if(feedRows==null){box.appendChild(el("p","empty","Loading poems…"));return}
   if(!feedRows.length){box.appendChild(el("p","empty",feedMode==="following"?"No poems yet from the writers you follow. Open a writer's profile and choose Follow.":"No poems yet. Yours could be the first."));return}
   feedRows.forEach(function(p){box.appendChild(poemCard(p,p.profiles&&p.profiles.username||"Anonymous",p.author_id,false))});
+  if(feedMore){var mb=el("button",null,"Load more"),mw=el("div","acts");mb.type="button";mb.addEventListener("click",function(){mb.disabled=true;loadFeed(true)});mw.appendChild(mb);box.appendChild(mw)}
 }
 
 async function loadProfile(id){
   pView=null;renderProfile();
-  var a=await sb.from("profiles").select("id,username,bio,accent_color,avatar_url").eq("id",id).maybeSingle();
-  var b=await sb.from("poems").select("id,title,body,prompt,created_at").eq("author_id",id).order("created_at",{ascending:false});
-  var c1=await sb.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",id);
-  var c2=await sb.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",id);
-  pView={id:id,prof:a.data,poems:b.data||[],followers:c1.count||0,following:c2.count||0};renderProfile();
+  var r=await Promise.all([
+    sb.from("profiles").select("id,username,bio,accent_color,avatar_url").eq("id",id).maybeSingle(),
+    sb.from("poems").select("id,title,body,prompt,created_at").eq("author_id",id).order("created_at",{ascending:false}),
+    sb.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",id),
+    sb.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",id)]);
+  var poems=r[1].data||[];await loadEng(poems);
+  pView={id:id,prof:r[0].data,poems:poems,followers:r[2].count||0,following:r[3].count||0};renderProfile();
+  if(r[0].data&&view==="me"&&id!==myId)setHash("#/u/"+r[0].data.username);
 }
 function openProfile(){var id=viewing||myId;if(id&&sb)loadProfile(id);else renderProfile()}
 
@@ -497,9 +553,27 @@ function authForm(){
     var r=await sb.auth.signInWithPassword({email:e.value.trim(),password:p.value});inn.disabled=false;
     if(r.error)msg.textContent=r.error.message;
   });
-  row.appendChild(up);row.appendChild(inn);f.appendChild(l1);f.appendChild(l2);f.appendChild(row);f.appendChild(msg);return f;
+  var fg=el("button","link","Forgot password?");fg.type="button";
+  fg.addEventListener("click",async function(){
+    if(!e.value.trim()){msg.textContent="Enter your email above first.";return}
+    var r=await sb.auth.resetPasswordForEmail(e.value.trim(),{redirectTo:window.location.origin+window.location.pathname});
+    msg.textContent=r.error?r.error.message:"If that email has an account, a reset link is on its way.";
+  });
+  [e,p].forEach(function(i){i.addEventListener("keydown",function(ev){if(ev.key==="Enter")inn.click()})});
+  row.appendChild(up);row.appendChild(inn);row.appendChild(fg);f.appendChild(l1);f.appendChild(l2);f.appendChild(row);f.appendChild(msg);return f;
 }
 
+function recoverForm(){
+  var f=el("div","form");f.appendChild(el("h2",null,"Choose a new password"));
+  var l=el("label",null,"New password (8 or more characters)"),i=el("input"),b=el("button","main","Update password"),m=el("p","note","");
+  i.type="password";i.minLength=8;i.autocomplete="new-password";l.appendChild(i);b.type="button";m.setAttribute("role","status");
+  function submit(){
+    if(i.value.length<8){m.textContent="Use 8 or more characters.";return}
+    b.disabled=true;sb.auth.updateUser({password:i.value}).then(function(r){b.disabled=false;if(r.error){m.textContent=r.error.message;return}recovering=false;renderProfile()});
+  }
+  b.addEventListener("click",submit);i.addEventListener("keydown",function(ev){if(ev.key==="Enter")submit()});
+  f.appendChild(l);f.appendChild(b);f.appendChild(m);return f;
+}
 function profileForm(a){
   var f=el("div","form");
   var l1=el("label",null,"Username"),i=el("input");i.type="text";i.maxLength=30;i.autocomplete="nickname";i.placeholder="yourname";i.value=(a&&a.username)||"";i.setAttribute("aria-describedby","username-help");l1.appendChild(i);
@@ -526,22 +600,22 @@ function profileForm(a){
     var row={id:myId,username:n,bio:t.value.trim(),accent_color:selected,avatar_url:avatarUrl};
     var r=await sb.from("profiles").upsert(row);b.disabled=false;
     if(r.error){msg.textContent=(r.error.code==="23505"||/duplicate key|unique constraint/i.test(r.error.message||""))?"This name is taken. Try another.":"Couldn't save. Try again.";return}
-    myProf=row;viewing=myId;loadProfile(myId);
+    myProf=row;refreshAccent();viewing=myId;loadProfile(myId);
   });
   f.appendChild(l1);f.appendChild(usernameHelp);f.appendChild(l2);f.appendChild(colorWrap);f.appendChild(avatarLabel);f.appendChild(preview);f.appendChild(b);f.appendChild(msg);return f;
 }
-async function loadSavedPoems(){
-  var box=$("profile"),old=$("saved-poems");if(old)old.remove();
+async function loadSavedPoems(box){
+  box.textContent="";
   var section=el("section");section.id="saved-poems";section.appendChild(el("h2",null,"Saved poems"));
   var loading=el("p","empty","Loading saved poems…");section.appendChild(loading);box.appendChild(section);
 var r=await sb.from("poem_bookmarks").select("poems(id,title,body,prompt,created_at,author_id,profiles!poems_author_id_fkey(username))").eq("user_id",myId).order("created_at",{ascending:false});  loading.remove();
   if(r.error){section.appendChild(el("p","note","Couldn't load saved poems. Check the Supabase setup."));return}
-  var rows=(r.data||[]).map(function(x){return x.poems}).filter(Boolean);
+  var rows=(r.data||[]).map(function(x){return x.poems}).filter(Boolean);await loadEng(rows);
   if(!rows.length){section.appendChild(el("p","empty","You haven't bookmarked any poems yet."));return}
   rows.forEach(function(poem){section.appendChild(poemCard(poem,poem.profiles&&poem.profiles.username||"A writer",poem.author_id,false))});
 }
-async function loadMyDrafts(){
-  var box=$("profile"),old=$("cloud-drafts");if(old)old.remove();
+async function loadMyDrafts(box){
+  box.textContent="";
   var section=el("section");section.id="cloud-drafts";section.appendChild(el("h2",null,"Your drafts"));
   var loading=el("p","empty","Loading drafts…");section.appendChild(loading);box.appendChild(section);
   var r=await sb.from("drafts").select("id,title,body,prompt,created_at").eq("user_id",myId).order("created_at",{ascending:false});
@@ -552,14 +626,15 @@ async function loadMyDrafts(){
     var item=el("div","draft-item");item.appendChild(el("h3",null,d.title||"Untitled"));item.appendChild(el("p",null,d.body));
     var row=el("div","acts");row.style.justifyContent="flex-start";row.style.marginTop=".5rem";
     var edit=el("button","main","Continue writing"),remove=el("button",null,"Delete");edit.type=remove.type="button";
-    edit.addEventListener("click",function(){$("ptitle").value=d.title||"";$("poem").value=d.body||"";counts();saveDraft();showPrompt(d.prompt||null,d.prompt?"random":null);go("write");setStatus("Draft opened")});
-    remove.addEventListener("click",async function(){var x=await sb.from("drafts").delete().eq("id",d.id).eq("user_id",myId);if(!x.error)item.remove()});
+    edit.addEventListener("click",function(){cloudDraftId=d.id;$("ptitle").value=d.title||"";$("poem").value=d.body||"";counts();saveDraft();showPrompt(d.prompt||null,d.prompt?"random":null);go("write");setStatus("Draft opened")});
+    remove.addEventListener("click",async function(){if(!remove.dataset.sure){remove.dataset.sure="1";remove.textContent="Really delete?";setTimeout(function(){delete remove.dataset.sure;remove.textContent="Delete"},3500);return}var x=await sb.from("drafts").delete().eq("id",d.id).eq("user_id",myId);if(!x.error){if(cloudDraftId===d.id)cloudDraftId=null;item.remove()}});
     row.appendChild(edit);row.appendChild(remove);item.appendChild(row);section.appendChild(item);
   });
 }
 function renderProfile(){
-  var box=$("profile");box.textContent="";
+  var box=$("profile");box.textContent="";box.style.removeProperty("--accent");
   if(!sb){box.appendChild(el("p","empty","Accounts aren't connected yet. Add your Supabase details to the top of the script."));return}
+  if(recovering){box.appendChild(recoverForm());return}
   var id=viewing||myId;
   if(!id){box.appendChild(authForm());return}
   var isMe=(id===myId);
@@ -573,9 +648,9 @@ function renderProfile(){
   var a=pView.prof;
   if(!a){box.appendChild(el("p","empty","This writer hasn't set up a profile."));return}
   var head=el("div","profile-head");
-  if(a.avatar_url){var av=el("img","avatar");av.src=a.avatar_url;av.alt=a.username+" profile picture";head.appendChild(av)}
+  if(a.avatar_url){var av=el("img","avatar");av.src=safeUrl(a.avatar_url);av.alt=a.username+" profile picture";head.appendChild(av)}
   head.appendChild(el("h2",null,"@"+a.username));box.appendChild(head);
-  if(a.accent_color)document.documentElement.style.setProperty("--accent",a.accent_color);
+  var ac=accent(a.accent_color);if(ac)box.style.setProperty("--accent",ac);
   if(a.bio)box.appendChild(el("p","bio",a.bio));
   var cn=el("div","counts");
   cn.appendChild(el("span",null,pView.followers+(pView.followers===1?" follower":" followers")));
@@ -599,12 +674,24 @@ function renderProfile(){
     var ed=el("button",null,"Edit profile"),so=el("button",null,"Sign out");ed.type=so.type="button";
     ed.addEventListener("click",function(){acts.replaceWith(profileForm(a))});
     so.addEventListener("click",async function(){await sb.auth.signOut()});
-    var draftsBtn=el("button",null,"My drafts");draftsBtn.type="button";draftsBtn.addEventListener("click",loadMyDrafts);
-    var savedBtn=el("button",null,"Saved poems");savedBtn.type="button";savedBtn.addEventListener("click",loadSavedPoems);
-    acts.appendChild(ed);acts.appendChild(draftsBtn);acts.appendChild(savedBtn);acts.appendChild(so);box.appendChild(acts);
+    acts.appendChild(ed);acts.appendChild(so);box.appendChild(acts);
   }
-  if(!pView.poems.length)box.appendChild(el("p","empty",isMe?"Nothing posted yet. Write something and choose Post to my profile.":"No poems posted yet."));
-  pView.poems.forEach(function(p){box.appendChild(poemCard(p,null,id,isMe))});
+  var pb=el("div");
+  function poemsTab(){
+    pb.textContent="";
+    if(!pView.poems.length)pb.appendChild(el("p","empty",isMe?"Nothing posted yet. Write something and choose Post to my profile.":"No poems posted yet."));
+    pView.poems.forEach(function(p){pb.appendChild(poemCard(p,null,id,isMe))});
+  }
+  if(isMe){
+    var seg=el("div","acts seg"),tabs=[["Poems",poemsTab],["Drafts",function(){loadMyDrafts(pb)}],["Saved",function(){loadSavedPoems(pb)}]];
+    tabs.forEach(function(t,i){
+      var b=el("button",null,t[0]);b.type="button";b.setAttribute("aria-pressed",i===0?"true":"false");
+      b.addEventListener("click",function(){Array.prototype.forEach.call(seg.children,function(x){x.setAttribute("aria-pressed","false")});b.setAttribute("aria-pressed","true");t[1]()});
+      seg.appendChild(b);
+    });
+    box.appendChild(seg);
+  }
+  box.appendChild(pb);poemsTab();
 }
 
 function setMode(m){
@@ -615,7 +702,7 @@ $("f-all").addEventListener("click",function(){setMode("all")});
 $("f-fol").addEventListener("click",function(){setMode("following")});
 async function loadMine(){
   var r=await sb.from("profiles").select("id,username,bio,accent_color,avatar_url").eq("id",myId).maybeSingle();
-  myProf=r.data||null;
+  myProf=r.data||null;refreshAccent();
   var fr=await sb.from("follows").select("following_id").eq("follower_id",myId);
   follows=new Set((fr.data||[]).map(function(x){return x.following_id}));
   myProfLoaded=true;if(view==="me")openProfile();if(view==="feed"&&feedMode==="following")loadFeed();
@@ -624,16 +711,23 @@ renderFeed();renderProfile();
 if(sb){
   $("wnote").textContent="Your draft saves in this browser as you type. Use Save to drafts to keep a copy in your account across devices.";
   sb.auth.onAuthStateChange(function(ev,session){
+    if(ev==="PASSWORD_RECOVERY"){recovering=true;viewing=null;setTimeout(function(){go("me")},0)}
     var nid=session&&session.user?session.user.id:null;
     if(nid===myId&&myProfLoaded)return;
     myId=nid;myProf=null;myProfLoaded=false;follows=new Set();
-    if(!nid){if(view==="me"){viewing=null;renderProfile()}return}
+    if(!nid){refreshAccent();cloudDraftId=null;if(view==="me"){viewing=null;renderProfile()}return}
     setTimeout(loadMine,0);
   });
 }else{
   $("wnote").textContent="Your draft saves in this browser. Accounts aren't connected yet.";
 }
 
+["write","feed","me"].forEach(function(n){$("v-"+n).setAttribute("role","tabpanel");$("v-"+n).setAttribute("aria-labelledby","t-"+n);$("t-"+n).setAttribute("aria-controls","v-"+n)});
+document.querySelector("nav").addEventListener("keydown",function(ev){
+  var t=["write","feed","me"],d=ev.key==="ArrowRight"?1:ev.key==="ArrowLeft"?-1:0;if(!d)return;
+  ev.preventDefault();var b=$("t-"+t[mod(t.indexOf(view)+d,3)]);b.click();b.focus();
+});
+route();
 })();
 </script>
 </body>

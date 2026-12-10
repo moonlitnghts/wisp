@@ -1,26 +1,19 @@
-# Wisp setup
+# Wisp
 
-A static site (one `index.html`) for GitHub Pages, with public sign-up through Supabase.
+A static poetry site (`index.html` + `logo.png`) for GitHub Pages, with accounts and posts stored in Supabase.
 
-## 1. Create the backend (free tier)
-1. Create a project at supabase.com.
-2. Open **SQL Editor**, paste `schema.sql`, and run it. This creates the tables (profiles, poems and follows) and the rules that let anyone read but only let each person change their own rows. If you ran an earlier version of `schema.sql`, run only the "Following" section at the bottom.
-3. Open **Project Settings > API**. Copy the **Project URL** and the **anon public** key.
+## Setup
+1. Create a free project at supabase.com.
+2. **SQL Editor**: paste and run `supabase-setup.sql`. It creates every table, the length limits, the row-level security rules, and the avatar bucket. It is safe to re-run, so run it again whenever this file changes (the latest version adds the `reports` table used by the Report button).
+3. **Project Settings > API**: copy the Project URL and the publishable (anon) key into the `SUPABASE_URL` / `SUPABASE_KEY` line in `index.html`. Never put the `service_role` key in this file.
+4. Push `index.html` and `logo.png` to a GitHub repo, then **Settings > Pages**: deploy from the main branch, root folder.
+5. In Supabase **Authentication > URL Configuration**, set **Site URL** to your Pages address and add it under **Redirect URLs**. Confirmation and password-reset emails link back there.
 
-## 2. Connect the site
-Open `index.html`, find the two lines near the start of the account code, and paste your values:
+## Features
+Daily and random prompts, cloud drafts (saved in place), posting and editing poems, likes, bookmarks, comments with @mentions, follows, profile accent colors and pictures, password reset, reporting, and shareable links such as `#/u/username`.
 
-    var SUPABASE_URL="https://xxxx.supabase.co", SUPABASE_KEY="your anon key";
-
-The anon key is meant to be public. The rules in `schema.sql` are what protect your data. Never put the `service_role` key in this file.
-
-## 3. Publish on GitHub
-1. Push `index.html` and `logo.png` (keep them in the same folder) to a repository.
-2. **Settings > Pages**: deploy from the main branch, root folder.
-3. In Supabase, go to **Authentication > URL Configuration** and set **Site URL** to your GitHub Pages address, so confirmation emails link back to your site.
-
-## Before you open it to the public
-- Keep **Confirm email** on (Authentication > Providers > Email) to cut down on fake accounts.
-- Turn on **CAPTCHA** (Authentication > Attack Protection) if spam shows up. The sign-up form would need a small addition for it.
-- Supabase's built-in email sender is rate-limited. For real traffic, add your own SMTP provider under Authentication.
-- To remove a post or account, use the Supabase **Table Editor** (you can edit any row there).
+## Before opening to the public
+- Keep **Confirm email** on (Authentication > Providers > Email).
+- Turn on **CAPTCHA** (Authentication > Attack Protection) if spam appears. The sign-up form would need a small addition.
+- Supabase's built-in email sender is rate-limited. Add your own SMTP provider for real traffic.
+- Review reports in the Table Editor (`reports` table) and remove poems or accounts there.
