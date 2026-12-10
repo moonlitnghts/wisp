@@ -445,8 +445,7 @@ function poemCard(p,name,aid,canDel){
 async function loadFeed(){
   if(!sb)return;
   if(feedMode==="following"&&(!myId||!follows.size)){feedErr=false;feedRows=[];renderFeed();return}
-  var q=sb.from("poems").select("id,title,body,prompt,created_at,author_id,profiles(username)").order("created_at",{ascending:false}).limit(60);
-  if(feedMode==="following")q=q.in("author_id",Array.from(follows));
+var q=sb.from("poems").select("id,title,body,prompt,created_at,author_id,profiles!poems_author_id_fkey(username)").order("created_at",{ascending:false}).limit(60);  if(feedMode==="following")q=q.in("author_id",Array.from(follows));
   var r=await q;
   feedErr=!!r.error;feedRows=r.data||[];renderFeed();
 }
