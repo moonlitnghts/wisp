@@ -534,8 +534,7 @@ async function loadSavedPoems(){
   var box=$("profile"),old=$("saved-poems");if(old)old.remove();
   var section=el("section");section.id="saved-poems";section.appendChild(el("h2",null,"Saved poems"));
   var loading=el("p","empty","Loading saved poems…");section.appendChild(loading);box.appendChild(section);
-  var r=await sb.from("poem_bookmarks").select("poems(id,title,body,prompt,created_at,author_id,profiles(username))").eq("user_id",myId).order("created_at",{ascending:false});
-  loading.remove();
+var r=await sb.from("poem_bookmarks").select("poems(id,title,body,prompt,created_at,author_id,profiles!poems_author_id_fkey(username))").eq("user_id",myId).order("created_at",{ascending:false});  loading.remove();
   if(r.error){section.appendChild(el("p","note","Couldn't load saved poems. Check the Supabase setup."));return}
   var rows=(r.data||[]).map(function(x){return x.poems}).filter(Boolean);
   if(!rows.length){section.appendChild(el("p","empty","You haven't bookmarked any poems yet."));return}
