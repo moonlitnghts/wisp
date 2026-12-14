@@ -106,6 +106,8 @@ textarea.poem{
 textarea.poem:focus-visible{outline:none}
 #poem,.card textarea.poem{resize:none;overflow-y:hidden}
 @supports (field-sizing:content){#poem,.card textarea.poem{field-sizing:content}}
+.pw{position:relative}
+.jump{position:absolute;right:1rem;bottom:.6rem;z-index:2;width:2.5rem;height:2.5rem;padding:0;display:flex;align-items:center;justify-content:center;border-radius:99px;border:1px solid var(--line);background:var(--bg1);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:.92;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 @media (pointer:coarse){#poem,.card textarea.poem{max-height:calc(var(--vvh,100svh) - 6rem);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}}
 ::placeholder{color:var(--soft);opacity:.85}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:1rem 1.5rem 0;color:var(--soft);font-size:.85rem}
@@ -203,7 +205,10 @@ main>section:not([hidden]){animation:fadeIn .4s ease both}
     <div class="pad">
       <input class="title" id="ptitle" type="text" maxlength="80" placeholder="Title (optional)" aria-label="Poem title">
       <label for="poem" class="sr" style="position:absolute;left:-9999px">Your poem</label>
-      <textarea class="poem" id="poem" maxlength="4000" placeholder="Start anywhere. You can fix it later." spellcheck="true"></textarea>
+      <div class="pw">
+        <textarea class="poem" id="poem" maxlength="4000" placeholder="Start anywhere. You can fix it later." spellcheck="true"></textarea>
+        <button type="button" id="jump" class="jump" aria-label="Jump to the end" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
       <div class="bar">
         <span id="count">0 words, 0 lines</span>
         <span id="status" role="status"></span>
@@ -377,6 +382,21 @@ main>section:not([hidden]){animation:fadeIn .4s ease both}
   }
   function onType(){counts();setStatus("Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(saveDraft,500)}
   $("poem").addEventListener("input",onType);$("ptitle").addEventListener("input",onType);
+  /* Jump-to-end button: appears when the editor is scrolled up by more than half a screen. */
+  (function(){
+    var p=$("poem"),j=$("jump"),raf=0;
+    function upd(){raf=0;j.hidden=!(p.scrollHeight-p.scrollTop-p.clientHeight>p.clientHeight*.5)}
+    function q(){if(!raf)raf=requestAnimationFrame(upd)}
+    p.addEventListener("scroll",q,{passive:true});p.addEventListener("input",q);window.addEventListener("resize",q);
+    /* keep focus (and the keyboard) where it is when the button is pressed */
+    j.addEventListener("pointerdown",function(e){e.preventDefault()});
+    j.addEventListener("mousedown",function(e){e.preventDefault()});
+    j.addEventListener("click",function(){
+      var n=p.value.length;if(document.activeElement===p)p.setSelectionRange(n,n);
+      var rm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+      p.scrollTo({top:p.scrollHeight,behavior:rm?"auto":"smooth"});
+    });
+  })();
   $("copy").addEventListener("click",function(){
     var t=$("poem").value;if(!t.trim()){setStatus("Nothing to copy yet");return}
     var ok=function(){setStatus("Copied")},no=function(){$("poem").select();setStatus("Select and copy the text")};
