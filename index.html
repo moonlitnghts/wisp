@@ -382,6 +382,35 @@ main>section:not([hidden]){animation:fadeIn .4s ease both}
   }
   function onType(){counts();setStatus("Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(saveDraft,500)}
   $("poem").addEventListener("input",onType);$("ptitle").addEventListener("input",onType);
+  /* Keep the caret visible when the keyboard opens. Tapping a spot mid-story with the keyboard closed leaves the box scrolled to that spot; when the keyboard then shrinks the visible area, nothing re-scrolls, so the caret can end up hidden. Find the caret, then bring it (and the box) into view. */
+  (function(){
+    var vv=window.visualViewport,mirror=null;
+    function caretBox(p){
+      var cs=getComputedStyle(p),m=mirror||(mirror=document.createElement("div")),sp=document.createElement("span");
+      m.style.cssText="position:absolute;visibility:hidden;pointer-events:none;top:0;left:-9999px;white-space:pre-wrap;overflow-wrap:break-word;box-sizing:border-box;border:0;height:auto;";
+      ["fontFamily","fontSize","fontWeight","fontStyle","lineHeight","letterSpacing","wordSpacing","textIndent","textTransform","tabSize","paddingLeft","paddingRight","paddingTop","paddingBottom","wordBreak"].forEach(function(k){m.style[k]=cs[k]});
+      m.style.width=p.clientWidth+"px";
+      m.textContent=p.value.slice(0,p.selectionStart);sp.textContent="\u200b";m.appendChild(sp);
+      document.body.appendChild(m);var top=sp.offsetTop;document.body.removeChild(m);
+      return {top:top,h:parseFloat(cs.lineHeight)||32};
+    }
+    function fit(){
+      var p=document.activeElement;if(!p||p.tagName!=="TEXTAREA"||!p.classList.contains("poem"))return;
+      /* 1. scroll inside the box so the caret line sits comfortably in view */
+      var c=caretBox(p),pad=c.h*1.5,bot=c.top+c.h;
+      if(c.top<p.scrollTop+pad)p.scrollTop=Math.max(0,c.top-pad);
+      else if(bot>p.scrollTop+p.clientHeight-pad)p.scrollTop=bot-p.clientHeight+pad;
+      /* 2. scroll the page so the box itself is inside the visible area above the keyboard */
+      var r=p.getBoundingClientRect(),vt=vv?vv.offsetTop:0,vb=vt+(vv?vv.height:window.innerHeight);
+      if(r.bottom>vb)window.scrollBy(0,r.bottom-vb+8);
+      r=p.getBoundingClientRect();
+      if(r.top<vt+8)window.scrollBy(0,r.top-vt-8);
+    }
+    var t=0;
+    function later(ms){clearTimeout(t);t=setTimeout(function(){requestAnimationFrame(fit)},ms)}
+    document.addEventListener("focusin",function(e){if(e.target.classList&&e.target.classList.contains("poem"))later(320)});
+    if(vv)vv.addEventListener("resize",function(){var a=document.activeElement;if(a&&a.classList&&a.classList.contains("poem"))later(60)});
+  })();
   /* Jump-to-end button: appears when the editor is scrolled up by more than half a screen. */
   (function(){
     var p=$("poem"),j=$("jump"),raf=0;
