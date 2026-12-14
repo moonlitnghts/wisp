@@ -398,9 +398,14 @@ main>section:not([hidden]){animation:fadeIn .4s ease both}
       else if(top<vt+pad)dy=top-(vt+pad);
       if(Math.abs(dy)>2)window.scrollBy({top:dy,behavior:beh()});
     }
-    function later(ms){clearTimeout(t);t=setTimeout(function(){requestAnimationFrame(fit)},ms)}
+    /* Never scroll the page on the person's behalf while they are scrolling it themselves. */
+    var touched=0,lastH=vv?vv.height:window.innerHeight;
+    function mark(){touched=Date.now()}
+    window.addEventListener("touchstart",mark,{passive:true});window.addEventListener("touchmove",mark,{passive:true});window.addEventListener("wheel",mark,{passive:true});
+    function later(ms){clearTimeout(t);t=setTimeout(function(){requestAnimationFrame(function(){if(Date.now()-touched>700)fit()})},ms)}
     document.addEventListener("focusin",function(e){if(isPoem(e.target))later(300)});
-    if(vv)vv.addEventListener("resize",function(){if(isPoem(document.activeElement))later(40)});
+    /* only react to a real keyboard-sized change, not the address bar sliding in and out */
+    if(vv)vv.addEventListener("resize",function(){var h=vv.height,d=Math.abs(h-lastH);lastH=h;if(d>120&&isPoem(document.activeElement))later(60)});
   })();
   /* Jump-to-end button: shows while the end of the writing is well below the screen. */
   (function(){
