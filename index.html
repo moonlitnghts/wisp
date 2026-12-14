@@ -40,14 +40,18 @@
   --hz:hsl(var(--hue) 28% 20%); color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
-html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px);scroll-padding-bottom:7rem}
 body{
   margin:0;min-height:100%;color:var(--ink);font-family:var(--sans);font-weight:300;font-size:1rem;line-height:1.7;
+  background-color:var(--bg1);
+}
+/* Gradients live on a fixed layer instead of background-attachment:fixed, which forces a repaint of the whole page on every scroll and keystroke on mobile. */
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
     radial-gradient(60rem 40rem at 12% -8%,var(--hz),transparent 62%),
     radial-gradient(50rem 38rem at 96% 8%,var(--h2),transparent 62%),
     radial-gradient(64rem 46rem at 50% 112%,var(--h3),transparent 62%);
-  background-color:var(--bg1);background-attachment:fixed;
 }
 .wrap{max-width:38rem;margin:0 auto;padding:1.75rem 1.5rem 5rem}
 header{display:flex;justify-content:space-between;align-items:center;gap:.75rem 1rem;flex-wrap:wrap}
@@ -89,7 +93,9 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(.4em);filter:blur(6px)
 @keyframes rise{to{opacity:1;transform:none;filter:none}}
 .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;margin-top:2rem}
 .sub{color:var(--soft);margin:1.1rem 0 0;font-family:var(--serif);font-style:italic;font-size:1.2rem}
-.pad{background:var(--paper);border-radius:1.75rem;padding:1.5rem 0 1rem;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.pad{background:var(--paper);border-radius:1.75rem;padding:1.5rem 0 1rem}
+/* Live blur over a tall, constantly-changing box is costly on phones; keep it for mouse devices only. */
+@media (hover:hover) and (pointer:fine){.pad{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}}
 .title{display:block;width:calc(100% - 3rem);margin:0 1.5rem .75rem;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-family:var(--serif);font-weight:400;font-style:italic;font-size:1.6rem;padding:.2rem 0}
 .title:focus-visible{outline:none;border-bottom-color:var(--accent)}
 textarea.poem{
@@ -98,6 +104,8 @@ textarea.poem{
   background-image:repeating-linear-gradient(transparent 0 calc(2.1rem - 1px),var(--line) calc(2.1rem - 1px) 2.1rem);background-attachment:local;
 }
 textarea.poem:focus-visible{outline:none}
+#poem,.card textarea.poem{resize:none;overflow-y:hidden}
+@supports (field-sizing:content){#poem,.card textarea.poem{field-sizing:content}}
 ::placeholder{color:var(--soft);opacity:.85}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:1rem 1.5rem 0;color:var(--soft);font-size:.85rem}
 .bar .sp{flex:1}
@@ -341,7 +349,14 @@ main>section:not([hidden]){animation:fadeIn .4s ease both}
   /* ---- Draft (this browser only) ---- */
   var DK="wisp:draft", saveTimer=null;
   function setStatus(t){$("status").textContent=t}
-  function grow(){var p=$("poem");p.style.height="auto";p.style.height=p.scrollHeight+"px"}
+  var NATIVE_GROW=!!(window.CSS&&CSS.supports&&CSS.supports("field-sizing","content"));
+  function grow(p){
+    p=p&&p.nodeType?p:$("poem");if(!p||NATIVE_GROW)return;
+    /* Collapsing to "auto" briefly shortens the page and makes mobile browsers clamp the scroll position, which is the jump. Remember it and put it back before anything paints. */
+    var y=window.scrollY,x=window.scrollX;
+    p.style.height="auto";p.style.height=p.scrollHeight+"px";
+    if(window.scrollY!==y)window.scrollTo(x,y);
+  }
   function counts(){
     var t=$("poem").value,w=(t.trim().match(/\S+/g)||[]).length,l=t.split("\n").filter(function(x){return x.trim()}).length;
     $("count").textContent=w+(w===1?" word, ":" words, ")+l+(l===1?" line":" lines");if(t.length>=3500)$("count").textContent+=" · "+t.length+"/4000";grow();
@@ -460,7 +475,7 @@ function poemCard(p,name,aid,canDel){
       var t=el("input","title"),b=el("textarea","poem"),row=el("div","acts"),m=el("p","note",""),sv=el("button","main","Save"),cn=el("button",null,"Cancel");
       t.value=p.title||"";t.maxLength=80;t.setAttribute("aria-label","Title");b.value=p.body;b.maxLength=4000;b.setAttribute("aria-label","Poem");
       sv.type=cn.type="button";row.appendChild(sv);row.appendChild(cn);
-      h.replaceWith(t);body.replaceWith(b);b.after(m);m.after(row);actions.hidden=true;b.focus();
+      h.replaceWith(t);body.replaceWith(b);b.after(m);m.after(row);actions.hidden=true;b.addEventListener("input",function(){grow(b)});grow(b);b.focus();
       cn.addEventListener("click",function(){loadProfile(aid)});
       sv.addEventListener("click",async function(){
         var txt=b.value.trim();if(!txt){m.textContent="A poem needs some words.";return}
