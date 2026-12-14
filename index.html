@@ -398,18 +398,20 @@ main>section:not([hidden]){animation:fadeIn .4s ease both}
       var p=document.activeElement;if(!p||p.tagName!=="TEXTAREA"||!p.classList.contains("poem"))return;
       /* 1. scroll inside the box so the caret line sits comfortably in view */
       var c=caretBox(p),pad=c.h*1.5,bot=c.top+c.h;
-      if(c.top<p.scrollTop+pad)p.scrollTop=Math.max(0,c.top-pad);
-      else if(bot>p.scrollTop+p.clientHeight-pad)p.scrollTop=bot-p.clientHeight+pad;
+      var beh=(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches)?"auto":"smooth";
+      if(c.top<p.scrollTop+pad)p.scrollTo({top:Math.max(0,c.top-pad),behavior:beh});
+      else if(bot>p.scrollTop+p.clientHeight-pad)p.scrollTo({top:bot-p.clientHeight+pad,behavior:beh});
       /* 2. scroll the page so the box itself is inside the visible area above the keyboard */
       var r=p.getBoundingClientRect(),vt=vv?vv.offsetTop:0,vb=vt+(vv?vv.height:window.innerHeight);
-      if(r.bottom>vb)window.scrollBy(0,r.bottom-vb+8);
-      r=p.getBoundingClientRect();
-      if(r.top<vt+8)window.scrollBy(0,r.top-vt-8);
+      var dy=0;
+      if(r.bottom>vb)dy=r.bottom-vb+8;
+      else if(r.top<vt+8)dy=r.top-vt-8;
+      if(dy)window.scrollBy({top:dy,behavior:beh});
     }
     var t=0;
     function later(ms){clearTimeout(t);t=setTimeout(function(){requestAnimationFrame(fit)},ms)}
-    document.addEventListener("focusin",function(e){if(e.target.classList&&e.target.classList.contains("poem"))later(320)});
-    if(vv)vv.addEventListener("resize",function(){var a=document.activeElement;if(a&&a.classList&&a.classList.contains("poem"))later(60)});
+    document.addEventListener("focusin",function(e){if(e.target.classList&&e.target.classList.contains("poem"))later(300)});
+    if(vv)vv.addEventListener("resize",function(){var a=document.activeElement;if(a&&a.classList&&a.classList.contains("poem"))later(40)});
   })();
   /* Jump-to-end button: appears when the editor is scrolled up by more than half a screen. */
   (function(){
