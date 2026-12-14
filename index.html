@@ -108,7 +108,7 @@ textarea.poem:focus-visible{outline:none}
 @supports (field-sizing:content){#poem,.card textarea.poem{field-sizing:content}}
 .pw{position:relative}
 .jump{position:absolute;right:1rem;bottom:.6rem;z-index:2;width:2.5rem;height:2.5rem;padding:0;display:flex;align-items:center;justify-content:center;border-radius:99px;border:1px solid var(--line);background:var(--bg1);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:.92;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-@media (pointer:coarse){#poem,.card textarea.poem{max-height:calc(var(--vvh,100svh) - 6rem);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}}
+@media (pointer:coarse){#poem,.card textarea.poem{max-height:calc(var(--vvh,calc(100svh - 5rem)) - 6rem);overflow-y:auto;-webkit-overflow-scrolling:touch}}
 ::placeholder{color:var(--soft);opacity:.85}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:1rem 1.5rem 0;color:var(--soft);font-size:.85rem}
 .bar .sp{flex:1}
@@ -359,11 +359,14 @@ main>section:not([hidden]){animation:fadeIn .4s ease both}
   /* Visible height above the on-screen keyboard, used to cap the editor at one screen so long text scrolls inside the box instead of scrolling the page. */
   (function(){
     var vv=window.visualViewport,r=document.documentElement,raf=0;
-    function set(){raf=0;r.style.setProperty("--vvh",(vv?vv.height:window.innerHeight)+"px")}
+    function editing(){var a=document.activeElement;return !!(a&&a.tagName==="TEXTAREA"&&a.classList.contains("poem"))}
+    /* Only follow the visual viewport while an editor is focused (keyboard up). Otherwise the address bar collapsing during a scroll changes the height and the box resizes mid-swipe. */
+    function set(){raf=0;if(editing())r.style.setProperty("--vvh",(vv?vv.height:window.innerHeight)+"px");else r.style.removeProperty("--vvh")}
     function q(){if(!raf)raf=requestAnimationFrame(set)}
     set();if(vv)vv.addEventListener("resize",q);window.addEventListener("orientationchange",q);
+    document.addEventListener("focusin",q);document.addEventListener("focusout",function(){setTimeout(q,0)});
   })();
-  function grow(p){
+    function grow(p){
     p=p&&p.nodeType?p:$("poem");if(!p||NATIVE_GROW)return;
     var y=window.scrollY,x=window.scrollX,st=p.scrollTop,need=p.scrollHeight;
     if(need>p.clientHeight){p.style.height=need+"px"}  /* growing: no need to collapse first */
